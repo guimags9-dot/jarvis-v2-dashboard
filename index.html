@@ -245,14 +245,14 @@
             const data = await response.json();
             updateUI(data);
         } catch (e) {
-            console.log("Aguardando data.json inicial...");
+            console.error("Falha ao carregar/renderizar data.json:", e);
         }
     }
 
     function updateUI(data) {
         // Update Health
         const healthList = document.getElementById('agent-health');
-        if (data.health) {
+        if (healthList && data.health) {
             healthList.innerHTML = data.health.map(h => `
                 <div class="health-item">
                     <span class="health-name">${h.name}</span>
