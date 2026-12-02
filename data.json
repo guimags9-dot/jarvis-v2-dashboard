@@ -36,24 +36,24 @@
     "assets": [
         {
             "name": "Bitcoin",
-            "sub": "BTC/USDT",
-            "val": "$68,817",
-            "chg": "1.9%",
-            "up": true
+            "sub": "BTC/USDC",
+            "val": "$59,212",
+            "chg": "1.8%",
+            "up": false
         },
         {
             "name": "Ethereum",
-            "sub": "ETH/USDT",
-            "val": "$2,144.72",
-            "chg": "2.7%",
-            "up": true
+            "sub": "ETH/USDC",
+            "val": "$1,660",
+            "chg": "1.1%",
+            "up": false
         },
         {
             "name": "Solana",
-            "sub": "SOL/USDT",
-            "val": "$85.09",
-            "chg": "3.5%",
-            "up": true
+            "sub": "SOL/USDC",
+            "val": "$71.79",
+            "chg": "1.9%",
+            "up": false
         }
     ],
     "predictions": [
@@ -79,7 +79,73 @@
         }
     ],
     "terminal": [
+        "[18:40:42] CoinGlass: BTC OI $42.74B (-1.20%) · funding 0.0078% · liq L $1.14M / S $92.72K · L/S 3.04 · on-chain top6 +2,871 BTC 24h",
+        "[18:38:15] CoinGlass: BTC OI $42.72B (-1.24%) · funding 0.0079% · liq L $1.14M / S $92.72K · L/S 3.04 · on-chain top6 +2,871 BTC 24h",
+        "[18:37:32] CoinGlass: BTC OI $42.73B (-1.21%) · funding 0.0079% · liq L $1.14M / S $92.72K · L/S 3.04 · on-chain top6 +2,871 BTC 24h",
         "[13:59:04] Projeto Z: API Coinglass ativada.",
         "[13:59:04] Orquestrador: Capturando Tickers e Liquidações."
+    ],
+    "derivatives": {
+        "coin": "BTC",
+        "interval": "4h",
+        "exchange": "Binance",
+        "oi_usd": 42737211864.1289,
+        "oi_chg_pct": -1.2,
+        "funding_pct": 0.007849,
+        "liq_long_usd": 1136182.27,
+        "liq_short_usd": 92724.0,
+        "ls_ratio": 3.04,
+        "ls_long_pct": 75.25,
+        "top_ratio": 2.28,
+        "top_long_pct": 69.48,
+        "taker_buy_usd": 314953303.7965,
+        "taker_sell_usd": 337646256.7794,
+        "book_bids_usd": 196510360.89224,
+        "book_asks_usd": 159251570.86401,
+        "updated": "2026-12-02T18:40:42"
+    },
+    "exchange_flows": [
+        {
+            "exchange": "Coinbase",
+            "balance": 850786.948648,
+            "chg_1d": -1432.002804,
+            "chg_pct_1d": -0.17,
+            "chg_pct_7d": -0.45
+        },
+        {
+            "exchange": "Binance",
+            "balance": 667591.486427,
+            "chg_1d": 2184.150368,
+            "chg_pct_1d": 0.33,
+            "chg_pct_7d": -0.3
+        },
+        {
+            "exchange": "Bitfinex",
+            "balance": 434559.774326,
+            "chg_1d": 344.123833,
+            "chg_pct_1d": 0.08,
+            "chg_pct_7d": 0.75
+        },
+        {
+            "exchange": "OKX",
+            "balance": 179977.333981,
+            "chg_1d": 1201.724021,
+            "chg_pct_1d": 0.67,
+            "chg_pct_7d": 2.55
+        },
+        {
+            "exchange": "Kraken",
+            "balance": 177250.704228,
+            "chg_1d": 665.200248,
+            "chg_pct_1d": 0.38,
+            "chg_pct_7d": 8.22
+        },
+        {
+            "exchange": "Gemini",
+            "balance": 80677.238719,
+            "chg_1d": -91.878712,
+            "chg_pct_1d": -0.11,
+            "chg_pct_7d": -1.09
+        }
     ]
 }

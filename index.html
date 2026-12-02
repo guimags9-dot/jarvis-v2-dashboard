@@ -150,6 +150,23 @@
         .news-headline { font-size: 13px; font-weight: 500; margin-bottom: 4px; line-height: 1.4; }
         .news-meta { font-size: 10px; color: var(--text-3); font-family: 'DM Mono', monospace; }
 
+        /* ── Derivativos / Posições ─────────────────────────────────── */
+        .deriv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        @media (max-width: 900px) { .deriv-grid { grid-template-columns: repeat(2, 1fr); } }
+        .deriv-box { background: var(--bg-surface); border-radius: var(--radius-sm); padding: 10px 12px; }
+        .deriv-label { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+        .deriv-val { font-size: 16px; font-weight: 500; font-family: 'DM Mono', monospace; margin-top: 2px; }
+        .deriv-sub { font-size: 10px; color: var(--text-3); font-family: 'DM Mono', monospace; }
+        .split-bar { display: flex; height: 5px; border-radius: 3px; overflow: hidden; margin-top: 6px; background: var(--bg-card); }
+        .split-bar > div { height: 100%; }
+        .pos-table { width: 100%; border-collapse: collapse; font-family: 'DM Mono', monospace; font-size: 12px; }
+        .pos-table th { font-size: 9px; font-weight: 600; text-transform: uppercase; color: var(--text-2); text-align: right; padding: 6px 8px; border-bottom: 0.5px solid var(--border-md); }
+        .pos-table td { text-align: right; padding: 8px; border-bottom: 0.5px solid var(--border); }
+        .pos-table th:first-child, .pos-table td:first-child { text-align: left; }
+        .pos-wrap { overflow-x: auto; }
+        .badge-red { background: var(--red-bg); color: var(--red-txt); }
+        .card-foot { font-size: 10px; color: var(--text-3); font-family: 'DM Mono', monospace; margin-top: 10px; }
+
         footer { margin-top: 32px; text-align: center; font-size: 11px; color: var(--text-3); font-family: 'DM Mono', monospace; }
     </style>
 </head>
@@ -199,6 +216,26 @@
         </div>
     </div>
 
+    <!-- Posições: só aparece quando positions.json existe (no seu PC; nunca publicado) -->
+    <div class="card" id="positions-card" style="margin-top: 16px; display: none;">
+        <div class="card-header">
+            <span class="card-title">Minhas Posições</span>
+            <span class="badge badge-blue" id="positions-badge">Hyperliquid</span>
+        </div>
+        <div class="deriv-grid" id="positions-summary" style="margin-bottom: 14px;"></div>
+        <div class="pos-wrap"><table class="pos-table" id="positions-table"></table></div>
+        <div class="card-foot" id="positions-foot"></div>
+    </div>
+
+    <div class="card" id="deriv-card" style="margin-top: 16px; margin-bottom: 16px; display: none;">
+        <div class="card-header">
+            <span class="card-title" id="deriv-title">Derivativos</span>
+            <span class="badge badge-amber">CoinGlass</span>
+        </div>
+        <div class="deriv-grid" id="deriv-grid"></div>
+        <div class="card-foot" id="deriv-foot"></div>
+    </div>
+
     <div class="grid-3">
 
         <div class="card">
@@ -215,6 +252,14 @@
                 <span class="badge badge-blue">Polymarket</span>
             </div>
             <div id="predictions-list"></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Saldo On-chain nas Corretoras</span>
+                <span class="badge badge-amber">CoinGlass</span>
+            </div>
+            <div id="flows-list"></div>
         </div>
     </div>
 
@@ -244,8 +289,105 @@
             const response = await fetch('data.json');
             const data = await response.json();
             updateUI(data);
+            renderDerivatives(data.derivatives);
+            renderFlows(data.exchange_flows, data.derivatives);
         } catch (e) {
             console.error("Falha ao carregar/renderizar data.json:", e);
+        }
+        loadPositions();
+    }
+
+    // ── Formatação ──
+    const usd = v => {
+        const n = Number(v) || 0, a = Math.abs(n);
+        if (a >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
+        if (a >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+        if (a >= 1e3) return '$' + (n / 1e3).toFixed(1) + 'K';
+        return '$' + n.toFixed(2);
+    };
+    const px = v => { const n = Number(v) || 0; return n >= 1000 ? n.toLocaleString('en-US', {maximumFractionDigits: 0}) : n.toLocaleString('en-US', {maximumSignificantDigits: 5}); };
+    const signed = (v, d = 2, suf = '%') => `${v >= 0 ? '+' : ''}${Number(v).toFixed(d)}${suf}`;
+    const cls = v => v >= 0 ? 'up' : 'down';
+    const hora = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR') : '--';
+
+    function box(label, val, sub = '', valClass = '', bar = null) {
+        const barHtml = bar ? `<div class="split-bar"><div style="width:${bar[0]}%;background:var(--green)"></div><div style="width:${100 - bar[0]}%;background:var(--red)"></div></div>` : '';
+        return `<div class="deriv-box"><div class="deriv-label">${label}</div><div class="deriv-val ${valClass}">${val}</div><div class="deriv-sub">${sub}</div>${barHtml}</div>`;
+    }
+
+    // ── Derivativos (CoinGlass) ──
+    function renderDerivatives(d) {
+        if (!d) return;
+        document.getElementById('deriv-card').style.display = '';
+        document.getElementById('deriv-title').textContent = `Derivativos ${d.coin} · ${d.interval}`;
+        const liqTot = d.liq_long_usd + d.liq_short_usd;
+        const takerTot = d.taker_buy_usd + d.taker_sell_usd;
+        const bookTot = d.book_bids_usd + d.book_asks_usd;
+        const fundCls = d.funding_pct > 0.03 ? 'down' : d.funding_pct < -0.01 ? 'up' : '';
+        document.getElementById('deriv-grid').innerHTML = [
+            box('Open Interest', usd(d.oi_usd), `${signed(d.oi_chg_pct)} no candle`, cls(d.oi_chg_pct)),
+            box('Funding (OI-weighted)', d.funding_pct.toFixed(4) + '%', d.funding_pct > 0 ? 'longs pagam shorts' : 'shorts pagam longs', fundCls),
+            box('Liquidações', usd(liqTot), `L ${usd(d.liq_long_usd)} · S ${usd(d.liq_short_usd)}`, '', liqTot ? [d.liq_long_usd / liqTot * 100] : null),
+            box('Long/Short (contas)', d.ls_ratio.toFixed(2), `${d.ls_long_pct.toFixed(1)}% long · ${d.exchange}`, '', [d.ls_long_pct]),
+            box('Long/Short (top traders)', d.top_ratio.toFixed(2), `${d.top_long_pct.toFixed(1)}% long`, '', [d.top_long_pct]),
+            box('Volume taker', usd(takerTot), `compra ${usd(d.taker_buy_usd)} · venda ${usd(d.taker_sell_usd)}`, '', takerTot ? [d.taker_buy_usd / takerTot * 100] : null),
+            box('Livro ±1% (liquidez)', usd(bookTot), `bids ${usd(d.book_bids_usd)} · asks ${usd(d.book_asks_usd)}`, '', bookTot ? [d.book_bids_usd / bookTot * 100] : null),
+            box('Pressão do livro', d.book_bids_usd >= d.book_asks_usd ? 'Compradora' : 'Vendedora',
+                `${(d.book_bids_usd / (d.book_asks_usd || 1)).toFixed(2)}x bids/asks`, d.book_bids_usd >= d.book_asks_usd ? 'up' : 'down'),
+        ].join('');
+        document.getElementById('deriv-foot').textContent = `Atualizado ${hora(d.updated)} · barras: verde = long/compra, vermelho = short/venda`;
+    }
+
+    // ── Saldo on-chain das corretoras (CoinGlass) ──
+    function renderFlows(flows, d) {
+        const el = document.getElementById('flows-list');
+        if (!flows || !flows.length) { el.innerHTML = '<div class="news-meta">Sem dados.</div>'; return; }
+        const coin = d ? d.coin : '';
+        const net = flows.reduce((s, f) => s + f.chg_1d, 0);
+        el.innerHTML = flows.map(f => `
+            <div class="asset-row">
+                <div><div class="asset-name">${f.exchange}</div><div class="asset-sub">${Number(f.balance).toLocaleString('en-US', {maximumFractionDigits: 0})} ${coin}</div></div>
+                <div><div class="asset-val ${cls(-f.chg_1d)}">${signed(f.chg_1d, 0, ' ' + coin)}</div><div class="asset-chg">24h ${signed(f.chg_pct_1d)} · 7d ${signed(f.chg_pct_7d)}</div></div>
+            </div>`).join('') + `
+            <div class="card-foot">Líquido 24h: <span class="${cls(-net)}">${signed(net, 0, ' ' + coin)}</span> · saída das corretoras (verde) costuma indicar acumulação</div>`;
+    }
+
+    // ── Minhas posições (arquivo local positions.json, fora do site público) ──
+    async function loadPositions() {
+        const card = document.getElementById('positions-card');
+        try {
+            const r = await fetch('positions.json', {cache: 'no-store'});
+            if (!r.ok) { card.style.display = 'none'; return; }
+            const p = await r.json();
+            card.style.display = '';
+            const saldo = Object.entries(p.balance || {}).map(([k, v]) => `${Number(v).toFixed(2)} ${k}`).join(' · ') || '--';
+            const notional = p.positions.reduce((s, x) => s + Math.abs(x.notional), 0);
+            const emRisco = p.positions.filter(x => x.liq_dist_pct !== null && x.liq_dist_pct < p.liq_alert_pct).length;
+            document.getElementById('positions-badge').textContent = p.exchange;
+            document.getElementById('positions-summary').innerHTML = [
+                box('Saldo', saldo),
+                box('PnL não realizado', (p.total_pnl >= 0 ? '+' : '') + usd(p.total_pnl).replace('$-', '-$'), '', cls(p.total_pnl)),
+                box('Exposição total', usd(notional), `${p.positions.length} posições`),
+                box('Perto da liquidação', emRisco, `< ${p.liq_alert_pct}% do preço`, emRisco ? 'down' : 'up'),
+            ].join('');
+            document.getElementById('positions-table').innerHTML = `
+                <tr><th>Ativo</th><th>Lado</th><th>Tamanho</th><th>Entrada</th><th>Marca</th><th>PnL</th><th>Alav.</th><th>Liquidação</th></tr>` +
+                p.positions.map(x => {
+                    const risco = x.liq_dist_pct !== null && x.liq_dist_pct < p.liq_alert_pct;
+                    return `<tr>
+                        <td><strong>${x.symbol}</strong></td>
+                        <td><span class="badge ${x.side === 'long' ? 'badge-green' : 'badge-red'}">${(x.side || '').toUpperCase()}</span></td>
+                        <td>${x.size} <span class="deriv-sub">(${usd(Math.abs(x.notional))})</span></td>
+                        <td>${px(x.entry)}</td>
+                        <td>${px(x.mark)}</td>
+                        <td class="${cls(x.pnl)}">${x.pnl >= 0 ? '+' : ''}${x.pnl.toFixed(2)} <span class="deriv-sub">(${signed(x.pnl_pct)})</span></td>
+                        <td>${x.leverage}x</td>
+                        <td class="${risco ? 'down' : ''}">${x.liq ? px(x.liq) : '—'}${x.liq_dist_pct !== null ? ` <span class="deriv-sub">(${x.liq_dist_pct}%)</span>` : ''}${risco ? ' ⚠' : ''}</td>
+                    </tr>`;
+                }).join('');
+            document.getElementById('positions-foot').textContent = `Atualizado ${hora(p.updated)} · arquivo local, não publicado no site`;
+        } catch (e) {
+            card.style.display = 'none';
         }
     }
 
